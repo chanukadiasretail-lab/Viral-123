@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-theme">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Single HTML5 Video Player</title>
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & THEME DEFINITIONS (DARK DEFAULT + LIGHT MODE SUPPORT)
+       ========================================================================== */
+    :root {
+      --bg-primary: #f9fafb;
+      --bg-header: rgba(255, 255, 255, 0.96);
+      --bg-card: #ffffff;
+      --bg-surface: #f1f3f5;
+      --bg-surface-hover: #e5e7eb;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --border-color: #e5e7eb;
+      --accent-red: #ef4444;
+      --accent-blue: #2563eb;
+      --accent-emerald: #10b981;
+      --active-ring: rgba(37, 99, 235, 0.14);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.14);
+    }
+
+    html.dark-theme {
+      --bg-primary: #0f0f0f;
+      --bg-header: rgba(15, 15, 15, 0.96);
+      --bg-card: #181818;
+      --bg-surface: #222222;
+      --bg-surface-hover: #303030;
+      --text-primary: #f3f4f6;
+      --text-secondary: #d1d5db;
+      --text-muted: #9ca3af;
+      --border-color: #27272a;
+      --accent-red: #f87171;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #34d399;
+      --active-ring: rgba(59, 130, 246, 0.18);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.6);
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE STYLES (CROSS-BROWSER SAFE)
+       ========================================================================== */
+    *, *::before, *::after {
+      -webkit-box-sizing: border-box;
+      -moz-box-sizing: border-box;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      border: none;
+      outline: none;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible,
+    .description-card:focus-visible,
+    .channel-id-chip:focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #52525b;
+      border-radius: 999px;
+    }
+
+    /* ==========================================================================
+       3. MINIMAL STICKY HEADER (ONLY DARK / LIGHT MODE TOGGLE ON THE RIGHT)
+       ========================================================================== */
+    .app-header {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 16px;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      -webkit-box-pack: end;
+      -ms-flex-pack: end;
+      justify-content: flex-end;
+      min-height: 40px;
+    }
+
+    .theme-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -ms-flex-pack: center;
+      justify-content: center;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .theme-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ==========================================================================
+       4. SINGLE-VIDEO CONTAINER (MOBILE STICKY PLAYER + RESPONSIVE DETAILS)
+       ========================================================================== */
+    .player-page-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 0 48px;
+    }
+
+    @media screen and (min-width: 768px) {
+      .player-page-container {
+        padding: 24px 20px 56px;
+      }
+    }
+
+    /* Sticky inline video on mobile viewports so scrolling down keeps player visible */
+    .sticky-player-shell {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 62px;
+      z-index: 50;
+      background-color: var(--bg-primary);
+    }
+
+    @media screen and (min-width: 768px) {
+      .sticky-player-shell {
+        position: static;
+        background-color: transparent;
+      }
+    }
+
+    .video-aspect-box {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%; /* Universal 16:9 ratio */
+      background-color: #000000;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+
+    @media screen and (min-width: 768px) {
+      .video-aspect-box {
+        border-radius: 16px;
+      }
+    }
+
+    .video-aspect-box video {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background-color: #000000;
+      display: block;
+    }
+
+    /* Video & Channel Metadata Section */
+    .details-wrapper {
+      padding: 16px 16px 0;
+    }
+
+    @media screen and (min-width: 768px) {
+      .details-wrapper {
+        padding: 18px 0 0;
+      }
+    }
+
+    .video-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+
+    @media screen and (min-width: 640px) {
+      .video-title {
+        font-size: 1.45rem;
+      }
+    }
+
+    .channel-action-bar {
+      margin-top: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-box-direction: normal;
+      -ms-flex-direction: column;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media screen and (min-width: 820px) {
+      .channel-action-bar {
+        -webkit-box-orient: horizontal;
+        -webkit-box-direction: normal;
+        -ms-flex-direction: row;
+        flex-direction: row;
+        -webkit-box-align: center;
+        -ms-flex-align: center;
+        align-items: center;
+        -webkit-box-pack: justify;
+        -ms-flex-pack: justify;
+        justify-content: space-between;
+      }
+    }
+
+    .channel-info-group {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      -webkit-box-pack: justify;
+      -ms-flex-pack: justify;
+      justify-content: space-between;
+      -ms-flex-wrap: wrap;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media screen and (min-width: 820px) {
+      .channel-info-group {
+        -webkit-box-pack: start;
+        -ms-flex-pack: start;
+        justify-content: flex-start;
+        gap: 16px;
+      }
+    }
+
+    .channel-meta-left {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .avatar-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -ms-flex-pack: center;
+      justify-content: center;
+      -ms-flex-negative: 0;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .channel-name-row {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .channel-submeta-row {
+      margin-top: 3px;
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -ms-flex-wrap: wrap;
+      flex-wrap: wrap;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .channel-id-chip {
+      display: -webkit-inline-box;
+      display: -ms-inline-flexbox;
+      display: inline-flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 5px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      min-height: 26px;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .channel-id-chip:hover {
+      background-color: var(--bg-surface-hover);
+      border-color: var(--accent-blue);
+    }
+
+    .subscribe-btn {
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      background-color: var(--text-primary);
+      color: var(--bg-primary);
+      min-height: 40px;
+      transition: opacity 0.2s ease, background-color 0.2s ease;
+    }
+
+    .subscribe-btn:hover {
+      opacity: 0.9;
+    }
+
+    .subscribe-btn.subscribed {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Action Controls (Like, Dislike, Loop, Share) */
+    .action-buttons-row {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 8px;
+      -ms-flex-wrap: wrap;
+      flex-wrap: wrap;
+    }
+
+    .like-dislike-pill {
+      display: -webkit-inline-box;
+      display: -ms-inline-flexbox;
+      display: inline-flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .action-pill-item {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      min-height: 40px;
+      transition: background-color 0.2s ease;
+    }
+
+    .action-pill-item:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .action-pill-item.active-like {
+      color: var(--accent-blue);
+    }
+
+    .action-pill-item.active-dislike {
+      color: var(--accent-red);
+    }
+
+    .pill-divider {
+      width: 1px;
+      height: 20px;
+      background-color: var(--border-color);
+    }
+
+    .pill-btn {
+      display: -webkit-inline-box;
+      display: -ms-inline-flexbox;
+      display: inline-flex;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      min-height: 40px;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .pill-btn.active-loop {
+      border-color: var(--accent-emerald);
+      color: var(--accent-emerald);
+      background-color: var(--active-ring);
+    }
+
+    /* Expandable Description Card */
+    .description-card {
+      margin-top: 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .description-card:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .description-stats {
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -ms-flex-wrap: wrap;
+      flex-wrap: wrap;
+      -webkit-box-align: center;
+      -ms-flex-align: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .category-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background-color: var(--active-ring);
+      color: var(--accent-blue);
+    }
+
+    .description-body {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+
+    .description-body.collapsed {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .toggle-desc-label {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       5. TOAST NOTIFICATIONS
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 999;
+      display: -webkit-box;
+      display: -ms-flexbox;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-box-direction: normal;
+      -ms-flex-direction: column;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: calc(100vw - 40px);
+    }
+
+    .toast-item {
+      background-color: #18181b;
+      color: #ffffff;
+      border: 1px solid #3f3f46;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MINIMAL STICKY HEADER (ONLY DARK / LIGHT TOGGLE ON RIGHT) -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button type="button" id="themeToggle" class="theme-btn" aria-label="Toggle Dark or Light Mode" title="Toggle Dark / Light Mode">
+        <!-- Sun Icon (shown in dark theme) -->
+        <svg id="sunIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <!-- Moon Icon (shown in light theme) -->
+        <svg id="moonIcon" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- SINGLE HTML5 VIDEO PLAYER & CHANNEL DETAILS -->
+  <main class="player-page-container">
+    <div class="sticky-player-shell">
+      <div class="video-aspect-box">
+        <video
+          id="html5Player"
+          controls
+          playsinline
+          webkit-playsinline="true"
+          x5-playsinline="true"
+          preload="metadata"
+        >
+          Your browser does not support HTML5 video playback.
+        </video>
+      </div>
+    </div>
+
+    <div class="details-wrapper">
+      <h1 id="videoTitle" class="video-title"></h1>
+
+      <div class="channel-action-bar">
+        <div class="channel-info-group">
+          <div class="channel-meta-left">
+            <div id="channelAvatar" class="avatar-circle"></div>
+            <div>
+              <div class="channel-name-row">
+                <span id="channelName"></span>
+                <svg id="verifiedBadge" width="16" height="16" viewBox="0 0 20 20" fill="#3b82f6" aria-label="Verified Channel">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                </svg>
+              </div>
+              <div class="channel-submeta-row">
+                <span id="channelHandle"></span>
+                <span>•</span>
+                <span id="channelSubscribers"></span>
+                <button type="button" id="channelIdChip" class="channel-id-chip" title="Click to copy Channel ID">
+                  <span id="channelIdText"></span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="subscribeBtn" class="subscribe-btn">Subscribe</button>
+        </div>
+
+        <div class="action-buttons-row">
+          <div class="like-dislike-pill">
+            <button type="button" id="likeBtn" class="action-pill-item" aria-label="Like video">
+              <svg id="likeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+              </svg>
+              <span id="likeCount"></span>
+            </button>
+            <span class="pill-divider"></span>
+            <button type="button" id="dislikeBtn" class="action-pill-item" aria-label="Dislike video">
+              <svg id="dislikeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
+              </svg>
+            </button>
+          </div>
+
+          <button type="button" id="loopBtn" class="pill-btn" aria-pressed="false" title="Toggle Video Loop">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="17 1 21 5 17 9"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 23 3 19 7 15"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+            <span>Loop</span>
+          </button>
+
+          <button type="button" id="shareBtn" class="pill-btn" title="Copy Video Link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span>Share</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expandable Video Description -->
+      <div id="descriptionCard" class="description-card" role="button" tabindex="0" aria-expanded="false">
+        <div class="description-stats">
+          <span id="videoViews"></span>
+          <span>•</span>
+          <span id="videoDate"></span>
+          <span id="videoCategory" class="category-badge"></span>
+        </div>
+        <p id="videoDescription" class="description-body collapsed"></p>
+        <span id="toggleDescLabel" class="toggle-desc-label">Show more</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. EASY VIDEO & CHANNEL CONFIGURATION
+            Edit src, poster (thumbnail), channelId, and metadata directly here.
+         ======================================================================== */
+      var VIDEO_CONFIG = {
+        src: "Drum.mp4",
+        poster: "Lion.jpg",
+        title: "Big Buck Bunny — Open Movie 4K Remaster",
+        channelId: "CH_849201_STUDIO",
+        channelName: "Blender Foundation",
+        channelHandle: "@blenderfoundation",
+        verified: true,
+        subscribers: "2.48M subscribers",
+        subscribedCountLabel: "2.49M subscribers",
+        avatarText: "BF",
+        avatarBg: "linear-gradient(135deg, #2563eb, #10b981)",
+        views: "4,892,110 views",
+        date: "Published Dec 01, 2026",
+        category: "#Animation",
+        likes: "142K",
+        description:
+          "Big Buck Bunny tells the story of a giant rabbit with a heart bigger than himself. When one sunny day three rodents rudely harass him, something snaps and the rabbit turns the tables in a playful forest showdown.\n\nProduced by the Blender Institute using open-source 3D tools and licensed for open viewing and playback testing across desktop and mobile browsers."
+      };
+
+      /* ========================================================================
+         2. STATE & DOM REFERENCES
+         ======================================================================== */
+      var isSubscribed = false;
+      var isLiked = false;
+      var isDisliked = false;
+      var isLooping = false;
+      var isDescExpanded = false;
+
+      var playerEl = document.getElementById("html5Player");
+      var videoTitleEl = document.getElementById("videoTitle");
+      var channelAvatarEl = document.getElementById("channelAvatar");
+      var channelNameEl = document.getElementById("channelName");
+      var verifiedBadgeEl = document.getElementById("verifiedBadge");
+      var channelHandleEl = document.getElementById("channelHandle");
+      var channelSubscribersEl = document.getElementById("channelSubscribers");
+      var channelIdChipEl = document.getElementById("channelIdChip");
+      var channelIdTextEl = document.getElementById("channelIdText");
+      var subscribeBtnEl = document.getElementById("subscribeBtn");
+      var likeBtnEl = document.getElementById("likeBtn");
+      var dislikeBtnEl = document.getElementById("dislikeBtn");
+      var likeIconEl = document.getElementById("likeIcon");
+      var dislikeIconEl = document.getElementById("dislikeIcon");
+      var likeCountEl = document.getElementById("likeCount");
+      var loopBtnEl = document.getElementById("loopBtn");
+      var shareBtnEl = document.getElementById("shareBtn");
+      var videoViewsEl = document.getElementById("videoViews");
+      var videoDateEl = document.getElementById("videoDate");
+      var videoCategoryEl = document.getElementById("videoCategory");
+      var videoDescriptionEl = document.getElementById("videoDescription");
+      var toggleDescLabelEl = document.getElementById("toggleDescLabel");
+      var descriptionCardEl = document.getElementById("descriptionCard");
+
+      /* ========================================================================
+         3. HELPER FUNCTIONS (TOAST & CLIPBOARD)
+         ======================================================================== */
+      function showToast(message) {
+        var container = document.getElementById("toastContainer");
+        var toast = document.createElement("div");
+        toast.className = "toast-item";
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(function () {
+          toast.style.opacity = "0";
+          setTimeout(function () {
+            if (toast.parentNode) {
+              toast.parentNode.removeChild(toast);
+            }
+          }, 260);
+        }, 2400);
+      }
+
+      function copyToClipboard(text, successMessage) {
+        var tempInput = document.createElement("input");
+        tempInput.value = text;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+          document.execCommand("copy");
+          showToast(successMessage);
+        } catch (err) {
+          showToast("Copied: " + text);
+        }
+        document.body.removeChild(tempInput);
+      }
+
+      /* ========================================================================
+         4. RENDER VIDEO & CHANNEL DATA FROM VIDEO_CONFIG
+         ======================================================================== */
+      function applyVideoConfig(cfg) {
+        document.title = cfg.title || "Single HTML5 Video Player";
+        playerEl.pause();
+        playerEl.poster = cfg.poster || "";
+        playerEl.src = cfg.src || "";
+        playerEl.load();
+
+        videoTitleEl.textContent = cfg.title || "";
+        channelNameEl.textContent = cfg.channelName || "";
+        verifiedBadgeEl.style.display = cfg.verified ? "inline-block" : "none";
+        channelHandleEl.textContent = cfg.channelHandle || "";
+        channelSubscribersEl.textContent = isSubscribed
+          ? (cfg.subscribedCountLabel || cfg.subscribers || "")
+          : (cfg.subscribers || "");
+
+        channelAvatarEl.textContent = cfg.avatarText || "CH";
+        channelAvatarEl.style.background =
+          cfg.avatarBg || "linear-gradient(135deg, #2563eb, #10b981)";
+
+        channelIdTextEl.textContent = "ID: " + (cfg.channelId || "");
+        likeCountEl.textContent = cfg.likes || "0";
+        videoViewsEl.textContent = cfg.views || "";
+        videoDateEl.textContent = cfg.date || "";
+        videoCategoryEl.textContent = cfg.category || "";
+        videoDescriptionEl.textContent = cfg.description || "";
+      }
+
+      function updateReactionButtons() {
+        if (isLiked) {
+          likeBtnEl.classList.add("active-like");
+          likeIconEl.setAttribute("fill", "currentColor");
+        } else {
+          likeBtnEl.classList.remove("active-like");
+          likeIconEl.setAttribute("fill", "none");
+        }
+
+        if (isDisliked) {
+          dislikeBtnEl.classList.add("active-dislike");
+          dislikeIconEl.setAttribute("fill", "currentColor");
+        } else {
+          dislikeBtnEl.classList.remove("active-dislike");
+          dislikeIconEl.setAttribute("fill", "none");
+        }
+      }
+
+      function toggleDescription() {
+        isDescExpanded = !isDescExpanded;
+        if (isDescExpanded) {
+          videoDescriptionEl.classList.remove("collapsed");
+          toggleDescLabelEl.textContent = "Show less";
+          descriptionCardEl.setAttribute("aria-expanded", "true");
+        } else {
+          videoDescriptionEl.classList.add("collapsed");
+          toggleDescLabelEl.textContent = "Show more";
+          descriptionCardEl.setAttribute("aria-expanded", "false");
+        }
+      }
+
+      /* ========================================================================
+         5. EVENT LISTENERS
+         ======================================================================== */
+      playerEl.addEventListener("error", function () {
+        showToast("Unable to load video source. Check the video URL.");
+      });
+
+      channelIdChipEl.addEventListener("click", function (e) {
+        e.stopPropagation();
+        copyToClipboard(VIDEO_CONFIG.channelId, "Copied Channel ID: " + VIDEO_CONFIG.channelId);
+      });
+
+      subscribeBtnEl.addEventListener("click", function () {
+        isSubscribed = !isSubscribed;
+        if (isSubscribed) {
+          subscribeBtnEl.textContent = "Subscribed ✓";
+          subscribeBtnEl.classList.add("subscribed");
+          channelSubscribersEl.textContent =
+            VIDEO_CONFIG.subscribedCountLabel || VIDEO_CONFIG.subscribers;
+          showToast("Subscribed to " + VIDEO_CONFIG.channelName);
+        } else {
+          subscribeBtnEl.textContent = "Subscribe";
+          subscribeBtnEl.classList.remove("subscribed");
+          channelSubscribersEl.textContent = VIDEO_CONFIG.subscribers;
+          showToast("Unsubscribed from " + VIDEO_CONFIG.channelName);
+        }
+      });
+
+      likeBtnEl.addEventListener("click", function () {
+        isLiked = !isLiked;
+        if (isLiked) isDisliked = false;
+        updateReactionButtons();
+        if (isLiked) showToast("Liked video");
+      });
+
+      dislikeBtnEl.addEventListener("click", function () {
+        isDisliked = !isDisliked;
+        if (isDisliked) isLiked = false;
+        updateReactionButtons();
+      });
+
+      loopBtnEl.addEventListener("click", function () {
+        isLooping = !isLooping;
+        playerEl.loop = isLooping;
+        loopBtnEl.setAttribute("aria-pressed", String(isLooping));
+        if (isLooping) {
+          loopBtnEl.classList.add("active-loop");
+          showToast("Video loop enabled");
+        } else {
+          loopBtnEl.classList.remove("active-loop");
+          showToast("Video loop disabled");
+        }
+      });
+
+      shareBtnEl.addEventListener("click", function () {
+        copyToClipboard(window.location.href, "Video link copied to clipboard");
+      });
+
+      descriptionCardEl.addEventListener("click", toggleDescription);
+      descriptionCardEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleDescription();
+        }
+      });
+
+      document.getElementById("themeToggle").addEventListener("click", function () {
+        var htmlEl = document.documentElement;
+        var sunIcon = document.getElementById("sunIcon");
+        var moonIcon = document.getElementById("moonIcon");
+
+        if (htmlEl.classList.contains("dark-theme")) {
+          htmlEl.classList.remove("dark-theme");
+          sunIcon.style.display = "none";
+          moonIcon.style.display = "block";
+          showToast("Light mode active");
+        } else {
+          htmlEl.classList.add("dark-theme");
+          sunIcon.style.display = "block";
+          moonIcon.style.display = "none";
+          showToast("Dark mode active");
+        }
+      });
+
+      /* ========================================================================
+         6. INITIALIZE PLAYER
+         ======================================================================== */
+      function init() {
+        applyVideoConfig(VIDEO_CONFIG);
+        updateReactionButtons();
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
